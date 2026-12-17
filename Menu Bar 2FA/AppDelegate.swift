@@ -453,6 +453,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             return nil
         }
 
+        if isSecretTooShort(secretData), !confirmShortSecret() {
+            return nil
+        }
+
         let name: String
         if !nameInput.isEmpty {
             name = nameInput
@@ -633,6 +637,20 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             activeNameField?.stringValue = issuer
         }
         return true
+    }
+
+    private func isSecretTooShort(_ secretData: Data) -> Bool {
+        secretData.count < 16
+    }
+
+    private func confirmShortSecret() -> Bool {
+        let alert = NSAlert()
+        alert.messageText = "Setup Key Is Short"
+        alert.informativeText = "This setup key is shorter than usual. It may be less safe. Do you want to keep it anyway?"
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: "Use Anyway")
+        alert.addButton(withTitle: "Cancel")
+        return alert.runModal() == .alertFirstButtonReturn
     }
 
     private func showError(title: String, message: String) {
