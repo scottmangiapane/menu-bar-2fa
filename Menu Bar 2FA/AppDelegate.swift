@@ -22,10 +22,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var accounts: [OTPAccount] = []
     private var copyMenuItems: [UUID: NSMenuItem] = [:]
     private var accountStorageUnavailable = false
-    private weak var activeNameField: NSTextField?
-    private weak var activeSecretField: NSSecureTextField?
-    private weak var activeImportStatusLabel: NSTextField?
-    private var activeTOTPConfiguration: TOTPConfiguration?
+    private var activeForm: AccountForm?
 
     var statusBarItem: NSStatusItem!
 
@@ -335,114 +332,34 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private func promptForAccount(existingAccount: OTPAccount? = nil) -> OTPAccount? {
         let alert = NSAlert()
         alert.messageText = existingAccount == nil ? "Add 2FA Account" : "Edit 2FA Account"
-        alert.informativeText = "Paste an authenticator setup link or secret key, or import a QR code image. Any settings included in a setup link or QR code are kept, while a key entered on its own uses the standard settings: SHA-1, 6 digits, and a new code every 30 seconds."
+        alert.informativeText = "Import the QR code or setup link from the service to fill in the fields below, or enter them yourself."
         alert.alertStyle = .informational
         alert.addButton(withTitle: existingAccount == nil ? "Add Account" : "Save Changes")
         alert.addButton(withTitle: "Cancel")
 
-        let accessoryWidth: CGFloat = 380
-        let accessoryHeight: CGFloat = 300
-        let accessoryView = NSView(frame: NSRect(x: 0, y: 0, width: accessoryWidth, height: accessoryHeight))
-
-        let setupHeading = NSTextField(labelWithString: "1. Add your setup information")
-        setupHeading.frame = NSRect(x: 0, y: 274, width: accessoryWidth, height: 18)
-        setupHeading.font = .boldSystemFont(ofSize: NSFont.systemFontSize)
-
-        let pasteButton = NSButton(
-            title: "Paste from Clipboard",
+        let form = AccountForm(account: existingAccount)
+        alert.accessoryView = form.makeView(
             target: self,
-            action: #selector(pasteSetupInformation(_:))
+            pasteAction: #selector(pasteSetupInformation(_:)),
+            chooseImageAction: #selector(importQRCodeFromFile(_:))
         )
-        pasteButton.frame = NSRect(x: 0, y: 235, width: accessoryWidth, height: 30)
-        pasteButton.bezelStyle = .rounded
-        pasteButton.controlSize = .large
 
-        let pasteDescription = NSTextField(labelWithString: "Accepts a QR code image, setup URL, or Base32 secret key.")
-        pasteDescription.frame = NSRect(x: 0, y: 215, width: accessoryWidth, height: 16)
-        pasteDescription.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-        pasteDescription.textColor = .secondaryLabelColor
-
-        let importFileButton = NSButton(
-            title: "Choose QR Code Image…",
-            target: self,
-            action: #selector(importQRCodeFromFile(_:))
-        )
-        importFileButton.frame = NSRect(x: 0, y: 175, width: accessoryWidth, height: 30)
-        importFileButton.bezelStyle = .rounded
-        importFileButton.controlSize = .large
-
-        let importDescription = NSTextField(labelWithString: "Import a QR code image saved on this Mac.")
-        importDescription.frame = NSRect(x: 0, y: 155, width: accessoryWidth, height: 16)
-        importDescription.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-        importDescription.textColor = .secondaryLabelColor
-
-        let separator = NSBox(frame: NSRect(x: 0, y: 142, width: accessoryWidth, height: 1))
-        separator.boxType = .separator
-
-        let manualHeading = NSTextField(labelWithString: "Or enter a Base32 secret key")
-        manualHeading.frame = NSRect(x: 0, y: 118, width: accessoryWidth, height: 18)
-        manualHeading.font = .systemFont(ofSize: NSFont.systemFontSize)
-
-        let manualEntryButton = NSButton(
-            title: "Enter setup key manually…",
-            target: self,
-            action: #selector(revealManualSecretField(_:))
-        )
-        manualEntryButton.frame = NSRect(x: 0, y: 86, width: accessoryWidth, height: 26)
-        manualEntryButton.bezelStyle = .rounded
-
-        let secretField = NSSecureTextField(frame: NSRect(x: 0, y: 86, width: accessoryWidth, height: 26))
-        secretField.placeholderString = "Base32 secret key"
-        secretField.stringValue = existingAccount?.secret ?? ""
-        secretField.isHidden = true
-
-        let statusLabel = NSTextField(labelWithString: existingAccount == nil
-            ? "No setup information imported yet"
-            : "Existing setup information will be kept")
-        statusLabel.frame = NSRect(x: 0, y: 64, width: accessoryWidth, height: 16)
-        statusLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-        statusLabel.textColor = .secondaryLabelColor
-
-        let nameHeading = NSTextField(labelWithString: "2. Name your account (optional)")
-        nameHeading.frame = NSRect(x: 0, y: 34, width: accessoryWidth, height: 18)
-        nameHeading.font = .boldSystemFont(ofSize: NSFont.systemFontSize)
-
-        let nameField = NSTextField(frame: NSRect(x: 0, y: 4, width: accessoryWidth, height: 24))
-        nameField.placeholderString = "e.g. GitHub – alice"
-        nameField.stringValue = existingAccount?.name ?? ""
-
-        accessoryView.addSubview(setupHeading)
-        accessoryView.addSubview(pasteButton)
-        accessoryView.addSubview(pasteDescription)
-        accessoryView.addSubview(importFileButton)
-        accessoryView.addSubview(importDescription)
-        accessoryView.addSubview(separator)
-        accessoryView.addSubview(manualHeading)
-        accessoryView.addSubview(manualEntryButton)
-        accessoryView.addSubview(secretField)
-        accessoryView.addSubview(statusLabel)
-        accessoryView.addSubview(nameHeading)
-        accessoryView.addSubview(nameField)
-        alert.accessoryView = accessoryView
-
-        activeNameField = nameField
-        activeSecretField = secretField
-        activeImportStatusLabel = statusLabel
-        activeTOTPConfiguration = existingAccount?.configuration ?? .standard
-        defer {
-            activeNameField = nil
-            activeSecretField = nil
-            activeImportStatusLabel = nil
-            activeTOTPConfiguration = nil
-        }
+        activeForm = form
+        defer { activeForm = nil }
 
         guard alert.runModal() == .alertFirstButtonReturn else { return nil }
 
-        let nameInput = nameField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        let secret = TOTPProvisioning.normalizedSecret(from: secretField.stringValue)
+        guard let configuration = form.configuration else {
+            showError(
+                title: "Invalid Code Period",
+                message: "Enter how many seconds each code lasts as a whole number, such as 30. The account was not saved."
+            )
+            return nil
+        }
+
+        let secret = form.secret
         guard !secret.isEmpty,
               let secretData = base32DecodeToData(secret),
-              let configuration = activeTOTPConfiguration,
               TOTP(
                   secret: secretData,
                   digits: configuration.digits,
@@ -450,16 +367,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                   algorithm: configuration.algorithm.swiftOTPAlgorithm
               ) != nil else {
             showError(
-                title: "Invalid 2FA Setup",
-                message: "Import a supported TOTP QR code, paste a setup URL, or enter a valid setup key. The account was not saved."
+                title: "Invalid Setup Key",
+                message: "Import a supported TOTP QR code or setup link, or enter a valid Base32 setup key. The account was not saved."
             )
             return nil
         }
 
-        if isSecretTooShort(secretData), !confirmShortSecret() {
-            return nil
-        }
-
+        let nameInput = form.nameField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         let name: String
         if !nameInput.isEmpty {
             name = nameInput
@@ -473,7 +387,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             id: existingAccount?.id ?? UUID(),
             name: name,
             secret: secret,
-            configuration: activeTOTPConfiguration ?? .standard
+            configuration: configuration
         )
     }
 
@@ -489,16 +403,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }.max() ?? 0
 
         return "Account \(highestExistingNumber + 1)"
-    }
-
-    @objc private func revealManualSecretField(_ sender: NSButton) {
-        sender.isHidden = true
-        // Revealing the key field must not discard settings from an imported URL or existing account.
-        guard let secretField = activeSecretField else { return }
-        secretField.isHidden = false
-        activeImportStatusLabel?.stringValue = "Enter a Base32 key below. The current TOTP settings are retained."
-        activeImportStatusLabel?.textColor = .secondaryLabelColor
-        secretField.window?.makeFirstResponder(secretField)
     }
 
     @objc private func importQRCodeFromFile(_ sender: NSButton) {
@@ -588,8 +492,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     @discardableResult
     private func importSetupValue(_ value: String) -> Bool {
         let trimmedValue = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        let secret: String
-        let issuer: String?
 
         if trimmedValue.lowercased().hasPrefix("otpauth://") {
             guard let provisioningInfo = TOTPProvisioning.parse(trimmedValue) else {
@@ -599,61 +501,25 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 )
                 return false
             }
-
-            secret = provisioningInfo.secret
-            issuer = provisioningInfo.issuer
-            activeTOTPConfiguration = provisioningInfo.configuration
-        } else {
-            secret = TOTPProvisioning.normalizedSecret(from: trimmedValue)
-            issuer = nil
-            // A raw setup key carries no TOTP parameters, so use the standard defaults.
-            activeTOTPConfiguration = .standard
+            activeForm?.applyImport(
+                secret: provisioningInfo.secret,
+                issuer: provisioningInfo.issuer,
+                configuration: provisioningInfo.configuration
+            )
+            return true
         }
 
-        guard let secretData = base32DecodeToData(secret) else {
+        let secret = TOTPProvisioning.normalizedSecret(from: trimmedValue)
+        guard !secret.isEmpty, base32DecodeToData(secret) != nil else {
             showError(
                 title: "Invalid Setup Key",
                 message: "The imported value isn't a valid TOTP setup key."
             )
             return false
         }
-
-        let configuration = activeTOTPConfiguration ?? .standard
-        guard TOTP(
-            secret: secretData,
-            digits: configuration.digits,
-            timeInterval: configuration.period,
-            algorithm: configuration.algorithm.swiftOTPAlgorithm
-        ) != nil else {
-            showError(
-                title: "Invalid TOTP Configuration",
-                message: "The setup information contains unsupported TOTP settings."
-            )
-            return false
-        }
-
-        activeSecretField?.stringValue = secret
-        activeImportStatusLabel?.stringValue = "Setup code imported"
-        activeImportStatusLabel?.textColor = .systemGreen
-        if let issuer,
-           activeNameField?.stringValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == true {
-            activeNameField?.stringValue = issuer
-        }
+        // A key on its own carries no settings, so leave the visible ones as they are.
+        activeForm?.applyImport(secret: secret, issuer: nil, configuration: nil)
         return true
-    }
-
-    private func isSecretTooShort(_ secretData: Data) -> Bool {
-        secretData.count < 16
-    }
-
-    private func confirmShortSecret() -> Bool {
-        let alert = NSAlert()
-        alert.messageText = "Setup Key Is Short"
-        alert.informativeText = "This setup key is shorter than usual. It may be less safe. Do you want to keep it anyway?"
-        alert.alertStyle = .warning
-        alert.addButton(withTitle: "Use Anyway")
-        alert.addButton(withTitle: "Cancel")
-        return alert.runModal() == .alertFirstButtonReturn
     }
 
     private func showError(title: String, message: String) {
@@ -667,5 +533,176 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func quitApp() {
         NSApplication.shared.terminate(self)
+    }
+}
+
+/// The fields of the Add/Edit Account dialog, and the logic that keeps its status line current.
+private final class AccountForm: NSObject, NSTextFieldDelegate {
+    /// RFC 4226 requires shared secrets of at least 128 bits.
+    private static let minimumRecommendedSecretBytes = 16
+    private static let fieldWidth: CGFloat = 300
+    private static let digitOptions = [6, 8]
+
+    let secretField = NSSecureTextField()
+    let nameField = NSTextField()
+    private let algorithmPopUp = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let digitsPopUp = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let periodField = NSTextField()
+    private let statusLabel = NSTextField(labelWithString: "")
+    private var importedSettings: Bool?
+
+    init(account: OTPAccount?) {
+        super.init()
+        let configuration = account?.configuration ?? .standard
+
+        secretField.placeholderString = "Base32 setup key"
+        secretField.stringValue = account?.secret ?? ""
+        secretField.delegate = self
+
+        nameField.placeholderString = "e.g. GitHub"
+        nameField.stringValue = account?.name ?? ""
+
+        algorithmPopUp.addItems(withTitles: TOTPAlgorithm.allCases.map(\.displayName))
+        digitsPopUp.addItems(withTitles: Self.digitOptions.map(String.init))
+        periodField.alignment = .right
+        show(configuration)
+
+        statusLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        statusLabel.lineBreakMode = .byTruncatingTail
+        updateStatus()
+    }
+
+    /// The normalized key currently entered.
+    var secret: String {
+        TOTPProvisioning.normalizedSecret(from: secretField.stringValue)
+    }
+
+    /// The settings currently chosen, or nil if the period isn't a positive whole number.
+    var configuration: TOTPConfiguration? {
+        let period = periodField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let period = Int(period), period > 0 else { return nil }
+        return TOTPConfiguration(
+            algorithm: TOTPAlgorithm.allCases[max(algorithmPopUp.indexOfSelectedItem, 0)],
+            digits: Self.digitOptions[max(digitsPopUp.indexOfSelectedItem, 0)],
+            period: period
+        )
+    }
+
+    /// Fills the form from imported setup information. Settings are changed only
+    /// when the import carried them, and the name only when it is still empty.
+    func applyImport(secret: String, issuer: String?, configuration: TOTPConfiguration?) {
+        secretField.stringValue = secret
+        if let configuration {
+            show(configuration)
+        }
+        importedSettings = configuration != nil
+        if let issuer,
+           nameField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            nameField.stringValue = issuer
+        }
+        updateStatus()
+    }
+
+    func controlTextDidChange(_ notification: Notification) {
+        importedSettings = nil
+        updateStatus()
+    }
+
+    func makeView(target: AnyObject, pasteAction: Selector, chooseImageAction: Selector) -> NSView {
+        let pasteButton = NSButton(title: "Paste from Clipboard", target: target, action: pasteAction)
+        pasteButton.toolTip = "Paste a QR code image, setup link, or setup key."
+        let chooseButton = NSButton(title: "Choose QR Image…", target: target, action: chooseImageAction)
+        chooseButton.toolTip = "Import a QR code image saved on this Mac."
+        let importButtons = NSStackView(views: [pasteButton, chooseButton])
+        importButtons.distribution = .fillEqually
+        importButtons.spacing = 8
+
+        let periodRow = NSStackView(views: [periodField, NSTextField(labelWithString: "seconds")])
+        periodRow.alignment = .firstBaseline
+        periodRow.spacing = 6
+
+        let separator = NSBox()
+        separator.boxType = .separator
+
+        let grid = NSGridView(views: [
+            [NSTextField(labelWithString: "Import:"), importButtons],
+            [separator, NSGridCell.emptyContentView],
+            [NSTextField(labelWithString: "Name:"), nameField],
+            [NSTextField(labelWithString: "Setup key:"), secretField],
+            [NSGridCell.emptyContentView, statusLabel],
+            [NSTextField(labelWithString: "Algorithm:"), algorithmPopUp],
+            [NSTextField(labelWithString: "Digits:"), digitsPopUp],
+            [NSTextField(labelWithString: "Period:"), periodRow],
+        ])
+        grid.rowAlignment = .firstBaseline
+        grid.rowSpacing = 8
+        grid.columnSpacing = 8
+        grid.column(at: 0).xPlacement = .trailing
+
+        let separatorRow = grid.row(at: 1)
+        separatorRow.mergeCells(in: NSRange(location: 0, length: 2))
+        separatorRow.yPlacement = .center
+        separatorRow.rowAlignment = .none
+        separatorRow.topPadding = 4
+        separatorRow.bottomPadding = 4
+
+        let statusRow = grid.row(at: 4)
+        statusRow.yPlacement = .top
+        statusRow.rowAlignment = .none
+        statusRow.topPadding = -4
+
+        // A little extra space sets the code settings apart without another divider.
+        grid.row(at: 5).topPadding = 8
+
+        NSLayoutConstraint.activate([
+            importButtons.widthAnchor.constraint(equalToConstant: Self.fieldWidth),
+            secretField.widthAnchor.constraint(equalToConstant: Self.fieldWidth),
+            nameField.widthAnchor.constraint(equalToConstant: Self.fieldWidth),
+            statusLabel.widthAnchor.constraint(equalToConstant: Self.fieldWidth),
+            periodField.widthAnchor.constraint(equalToConstant: 60),
+        ])
+
+        grid.layoutSubtreeIfNeeded()
+        grid.frame = NSRect(origin: .zero, size: grid.fittingSize)
+        return grid
+    }
+
+    private func show(_ configuration: TOTPConfiguration) {
+        algorithmPopUp.selectItem(at: TOTPAlgorithm.allCases.firstIndex(of: configuration.algorithm) ?? 0)
+        digitsPopUp.selectItem(at: Self.digitOptions.firstIndex(of: configuration.digits) ?? 0)
+        periodField.stringValue = String(configuration.period)
+    }
+
+    /// Always shows one line, so the dialog has no empty gap and never needs to resize.
+    private func updateStatus() {
+        statusLabel.toolTip = nil
+        let secret = self.secret
+        guard !secret.isEmpty else {
+            setStatus("Paste or type the key the service shows you.", color: .secondaryLabelColor)
+            return
+        }
+        guard let secretData = base32DecodeToData(secret), !secretData.isEmpty else {
+            setStatus("Not a valid Base32 setup key.", color: .systemRed)
+            return
+        }
+        let bits = secretData.count * 8
+        if secretData.count < Self.minimumRecommendedSecretBytes {
+            setStatus("⚠︎ Short key: \(bits) bits (128+ recommended).", color: .systemOrange)
+            statusLabel.toolTip = "This key works, but the 2FA standard calls for keys of at least 128 bits, so the service that issued it uses a weaker setup than recommended. Consider another sign-in method, or ask the service to issue longer keys."
+            return
+        }
+        switch importedSettings {
+        case true?:
+            setStatus("✓ Imported a \(bits)-bit key and the settings below.", color: .systemGreen)
+        case false?:
+            setStatus("✓ Imported a \(bits)-bit key.", color: .systemGreen)
+        case nil:
+            setStatus("Valid \(bits)-bit key.", color: .secondaryLabelColor)
+        }
+    }
+
+    private func setStatus(_ message: String, color: NSColor) {
+        statusLabel.stringValue = message
+        statusLabel.textColor = color
     }
 }

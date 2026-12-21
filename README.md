@@ -19,12 +19,12 @@ A lightweight macOS menu bar app for generating and copying time-based one-time 
 
 1. Start authenticator-app setup on the service's website.
 2. Choose **Add Account…** from the Menu Bar 2FA menu.
-3. Choose **Paste from Clipboard** to import a setup URL, QR code image, or Base32 secret key. You can also choose **Choose QR Code Image…** to import a saved image. To capture a QR code displayed on your Mac, press **Control–Shift–Command–4**, select the code, then paste it into the app.
-4. To type a Base32 secret key instead, choose **Enter setup key manually…** and enter the key.
+3. Choose **Paste from Clipboard** to import a setup link, QR code image, or Base32 setup key, or choose **Choose QR Image…** to import a saved image. To capture a QR code displayed on your Mac, press **Control–Shift–Command–4**, select the code, then paste it into the app. You can also type the setup key into **Setup key**.
+4. Check the account's name and code settings, then choose **Add Account**.
 
-When available, the service's issuer is used as the default account name. Otherwise, the app assigns a name such as **Account 1**. You can rename an account at any time.
+Importing fills in every field it has information for. The service's issuer becomes the account name if you haven't typed one; otherwise the app assigns a name such as **Account 1**. A setup link or QR code also sets **Algorithm** (SHA-1, SHA-256, or SHA-512), **Digits** (6 or 8), and **Period** (how many seconds each code lasts). A setup key on its own carries no settings, so the fields keep their values, which start at the standard SHA-1, 6 digits, and 30 seconds. You can change any field before saving, and later with **Edit Account…**. Only standard `otpauth://totp/` setup codes are supported; HOTP and proprietary authenticator-app transfer QR codes are not.
 
-Settings included in a setup URL or QR code are preserved. A Base32 key entered on its own uses the standard settings: SHA-1, 6 digits, and a 30-second period. Only standard `otpauth://totp/` setup codes are supported; HOTP and proprietary authenticator-app transfer QR codes are not.
+If a setup key is shorter than the recommended 128 bits, the dialog shows a warning under the key. The key still works, but the service's 2FA setup is weaker than recommended.
 
 Keep each service's recovery codes somewhere safe. Accounts are stored in this Mac's Keychain and aren't synced between Macs by the app.
 
