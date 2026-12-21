@@ -244,6 +244,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             showError(title: "Couldn't Copy Token", message: "The token was generated, but macOS couldn't write it to the clipboard.")
             return
         }
+        // Ask clipboard managers not to keep codes in their history (see nspasteboard.org).
+        pasteBoard.setData(Data(), forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
+        pasteBoard.setData(Data(), forType: NSPasteboard.PasteboardType("org.nspasteboard.TransientType"))
     }
 
     @objc private func addAccount() {
