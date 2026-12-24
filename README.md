@@ -2,10 +2,9 @@
 
 A lightweight macOS menu bar app for generating and copying time-based one-time passwords (TOTP). Account secrets are stored locally in the macOS Keychain.
 
-# Screenshots
+# Screenshot
 
-<img src="/Screenshots/screenshot-1.png" alt="demo" width="400">
-<img src="/Screenshots/screenshot-2.png" alt="demo" width="400">
+<img src="/Screenshots/screenshot.png" alt="The Menu Bar 2FA menu and the Add 2FA Account dialog" width="800">
 
 ## Features
 
