@@ -8,12 +8,13 @@
 
 import Cocoa
 import KeychainAccess
+import ServiceManagement
 import SwiftOTP
 import Vision
 import UniformTypeIdentifiers
 
 @NSApplicationMain
-class AppDelegate: NSObject, NSApplicationDelegate {
+class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private let keychain = Keychain(service: "com.scottmangiapane.Menu-Bar-2FA")
     private let accountsKey = "accounts"
@@ -21,6 +22,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     private var accounts: [OTPAccount] = []
     private var copyMenuItems: [UUID: NSMenuItem] = [:]
+    private var startAtLoginItem: NSMenuItem?
     private var accountStorageUnavailable = false
     private var activeForm: AccountForm?
 
@@ -89,6 +91,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let statusBar = NSStatusBar.system
         statusBarItem = statusBar.statusItem(withLength: NSStatusItem.squareLength)
         statusBarItem.button?.image = NSImage(named: NSImage.Name("lock"))
+        statusBarItem.button?.setAccessibilityLabel("Menu Bar 2FA")
 
         rebuildMenu()
 
@@ -105,6 +108,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private func rebuildMenu() {
         let statusBarMenu = NSMenu()
         statusBarMenu.autoenablesItems = false
+        statusBarMenu.delegate = self
         copyMenuItems.removeAll()
 
         if accounts.isEmpty {
@@ -188,6 +192,17 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         statusBarMenu.addItem(.separator())
 
+        if #available(macOS 13.0, *) {
+            let loginItem = NSMenuItem(
+                title: "Start at Login",
+                action: #selector(toggleStartAtLogin),
+                keyEquivalent: ""
+            )
+            loginItem.target = self
+            statusBarMenu.addItem(loginItem)
+            startAtLoginItem = loginItem
+        }
+
         let quitItem = NSMenuItem(
             title: "Quit",
             action: #selector(quitApp),
@@ -201,7 +216,18 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func copyTokenTitle(for account: OTPAccount) -> String {
-        "Copy Code (\(secondsUntilNextToken(period: account.configuration.period))s)"
+        guard let code = currentCode(for: account) else { return "Copy Code" }
+        return "Copy \(code) (\(secondsUntilNextToken(period: account.configuration.period))s)"
+    }
+
+    private func currentCode(for account: OTPAccount) -> String? {
+        guard let data = base32DecodeToData(account.secret) else { return nil }
+        return TOTP(
+            secret: data,
+            digits: account.configuration.digits,
+            timeInterval: account.configuration.period,
+            algorithm: account.configuration.algorithm.swiftOTPAlgorithm
+        )?.generate(time: Date())
     }
 
     private func secondsUntilNextToken(period: Int) -> Int {
@@ -216,18 +242,38 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    // Login items can also be changed in System Settings, so check each time the menu opens.
+    func menuWillOpen(_ menu: NSMenu) {
+        if #available(macOS 13.0, *) {
+            startAtLoginItem?.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        }
+    }
+
+    @available(macOS 13.0, *)
+    @objc private func toggleStartAtLogin() {
+        let service = SMAppService.mainApp
+        do {
+            if service.status == .enabled {
+                try service.unregister()
+            } else {
+                try service.register()
+            }
+        } catch where service.status != .requiresApproval {
+            showError(title: "Couldn't Change Start at Login", message: error.localizedDescription)
+        } catch {
+            // Handled below: macOS needs the user to allow the login item.
+        }
+
+        if service.status == .requiresApproval {
+            SMAppService.openSystemSettingsLoginItems()
+        }
+    }
+
     @objc private func copyToken(_ sender: NSMenuItem) {
         guard let idString = sender.representedObject as? String,
               let id = UUID(uuidString: idString),
               let account = accounts.first(where: { $0.id == id }),
-              let data = base32DecodeToData(account.secret),
-              let totp = TOTP(
-                  secret: data,
-                  digits: account.configuration.digits,
-                  timeInterval: account.configuration.period,
-                  algorithm: account.configuration.algorithm.swiftOTPAlgorithm
-              ),
-              let token = totp.generate(time: Date()) else {
+              let token = currentCode(for: account) else {
             showError(
                 title: "Couldn't Generate Token",
                 message: "This account's setup is invalid. Edit the account and check its setup information."
@@ -347,48 +393,50 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         activeForm = form
         defer { activeForm = nil }
 
-        guard alert.runModal() == .alertFirstButtonReturn else { return nil }
+        // After an error, show the dialog again with everything the user entered.
+        while alert.runModal() == .alertFirstButtonReturn {
+            guard let configuration = form.configuration else {
+                showError(
+                    title: "Invalid Code Period",
+                    message: "Enter how many seconds each code lasts as a whole number, such as 30."
+                )
+                continue
+            }
 
-        guard let configuration = form.configuration else {
-            showError(
-                title: "Invalid Code Period",
-                message: "Enter how many seconds each code lasts as a whole number, such as 30. The account was not saved."
+            let secret = form.secret
+            guard !secret.isEmpty,
+                  let secretData = base32DecodeToData(secret),
+                  TOTP(
+                      secret: secretData,
+                      digits: configuration.digits,
+                      timeInterval: configuration.period,
+                      algorithm: configuration.algorithm.swiftOTPAlgorithm
+                  ) != nil else {
+                showError(
+                    title: "Invalid Setup Key",
+                    message: "Import a supported TOTP QR code or setup link, or enter a valid Base32 setup key."
+                )
+                continue
+            }
+
+            let nameInput = form.nameField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            let name: String
+            if !nameInput.isEmpty {
+                name = nameInput
+            } else if let existingAccount {
+                name = existingAccount.name
+            } else {
+                name = nextDefaultAccountName()
+            }
+
+            return OTPAccount(
+                id: existingAccount?.id ?? UUID(),
+                name: name,
+                secret: secret,
+                configuration: configuration
             )
-            return nil
         }
-
-        let secret = form.secret
-        guard !secret.isEmpty,
-              let secretData = base32DecodeToData(secret),
-              TOTP(
-                  secret: secretData,
-                  digits: configuration.digits,
-                  timeInterval: configuration.period,
-                  algorithm: configuration.algorithm.swiftOTPAlgorithm
-              ) != nil else {
-            showError(
-                title: "Invalid Setup Key",
-                message: "Import a supported TOTP QR code or setup link, or enter a valid Base32 setup key. The account was not saved."
-            )
-            return nil
-        }
-
-        let nameInput = form.nameField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        let name: String
-        if !nameInput.isEmpty {
-            name = nameInput
-        } else if let existingAccount {
-            name = existingAccount.name
-        } else {
-            name = nextDefaultAccountName()
-        }
-
-        return OTPAccount(
-            id: existingAccount?.id ?? UUID(),
-            name: name,
-            secret: secret,
-            configuration: configuration
-        )
+        return nil
     }
 
     private func nextDefaultAccountName() -> String {

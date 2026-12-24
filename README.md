@@ -10,7 +10,8 @@ A lightweight macOS menu bar app for generating and copying time-based one-time 
 ## Features
 
 - Add, rename, remove, and reorder multiple accounts.
-- Copy a current code directly from an account's menu.
+- See and copy a current code directly from an account's menu.
+- Start automatically at login.
 - Import setup information from the clipboard or a QR code image, or enter a Base32 secret key manually.
 - Support SHA-1, SHA-256, and SHA-512; 6- or 8-digit codes; and custom positive time periods.
 - Read QR codes locally. Setup information is never sent to a server.
@@ -30,7 +31,7 @@ Keep each service's recovery codes somewhere safe. Accounts are stored in this M
 
 ## Use the menu
 
-Click the lock icon in the menu bar to see your accounts. Open an account to find **Copy Code**, **Edit Account**, **Remove Account**, and the options to move it up or down in the list.
+Click the lock icon in the menu bar to see your accounts. Open an account to see its current code and how long it lasts. Click the code to copy it. The same menu has **Edit Account**, **Remove Account**, and the options to move it up or down in the list.
 
 ## Install
 
@@ -40,11 +41,13 @@ Releases are signed with an **Apple Development** certificate, but aren't signed
 
 ## Start at login
 
-Open **System Settings > General > Login Items & Extensions**. Under **Open at Login**, click **+** and add **Menu Bar 2FA**.
+Choose **Start at Login** from the Menu Bar 2FA menu. Choose it again to turn it off.
+
+On macOS 12, open **System Preferences > Users & Groups > Login Items**, click **+**, and add **Menu Bar 2FA**.
 
 ## Build a GitHub release
 
-1. Open `Menu Bar 2FA.xcodeproj` in Xcode.
+1. Open `Menu Bar 2FA.xcodeproj` in Xcode 26 or later.
 2. Select the **Menu Bar 2FA** scheme and **Any Mac** as the destination.
 3. Choose **Product > Archive**.
 4. In Organizer, select the new archive and choose **Distribute App > Custom > Copy App**. Export the app.
@@ -68,4 +71,4 @@ This workflow does not notarize the app. Developer ID signing and notarization r
 
 ## Compatibility
 
-Requires macOS 12 or later. The project supports both Apple Silicon and Intel Macs.
+Requires macOS 12 or later. Building from source requires Xcode 26 or later. The project supports both Apple Silicon and Intel Macs.
