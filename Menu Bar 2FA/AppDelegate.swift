@@ -545,7 +545,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guard let provisioningInfo = TOTPProvisioning.parse(trimmedValue) else {
                 showError(
                     title: "Unsupported Setup Code",
-                    message: "This setup URL isn't a supported TOTP configuration. Menu Bar 2FA supports SHA-1, SHA-256, or SHA-512; 6- or 8-digit codes; and any positive time period."
+                    message: "This setup URL isn't a supported TOTP configuration. Menu Bar 2FA supports SHA-1, SHA-256, or SHA-512; 6-, 7-, or 8-digit codes; and any positive time period."
                 )
                 return false
             }
@@ -589,7 +589,7 @@ private final class AccountForm: NSObject, NSTextFieldDelegate {
     /// RFC 4226 requires shared secrets of at least 128 bits.
     private static let minimumRecommendedSecretBytes = 16
     private static let fieldWidth: CGFloat = 300
-    private static let digitOptions = [6, 8]
+    private static let digitOptions = Array(TOTPConfiguration.supportedDigits)
 
     let secretField = NSSecureTextField()
     let nameField = NSTextField()

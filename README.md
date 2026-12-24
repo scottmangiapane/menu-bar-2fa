@@ -13,7 +13,7 @@ A lightweight macOS menu bar app for generating and copying time-based one-time 
 - See and copy a current code directly from an account's menu.
 - Start automatically at login.
 - Import setup information from the clipboard or a QR code image, or enter a Base32 secret key manually.
-- Support SHA-1, SHA-256, and SHA-512; 6- or 8-digit codes; and custom positive time periods.
+- Support SHA-1, SHA-256, and SHA-512; 6-, 7-, or 8-digit codes; and custom positive time periods.
 - Read QR codes locally. Setup information is never sent to a server.
 
 ## Add an account
@@ -23,7 +23,7 @@ A lightweight macOS menu bar app for generating and copying time-based one-time 
 3. Choose **Paste from Clipboard** to import a setup link, QR code image, or Base32 setup key, or choose **Choose QR Image…** to import a saved image. To capture a QR code displayed on your Mac, press **Control–Shift–Command–4**, select the code, then paste it into the app. You can also type the setup key into **Setup key**.
 4. Check the account's name and code settings, then choose **Add Account**.
 
-Importing fills in every field it has information for. The service's issuer becomes the account name if you haven't typed one; otherwise the app assigns a name such as **Account 1**. A setup link or QR code also sets **Algorithm** (SHA-1, SHA-256, or SHA-512), **Digits** (6 or 8), and **Period** (how many seconds each code lasts). A setup key on its own carries no settings, so the fields keep their values, which start at the standard SHA-1, 6 digits, and 30 seconds. You can change any field before saving, and later with **Edit Account…**. Only standard `otpauth://totp/` setup codes are supported; HOTP and proprietary authenticator-app transfer QR codes are not.
+Importing fills in every field it has information for. The service's issuer becomes the account name if you haven't typed one; otherwise the app assigns a name such as **Account 1**. A setup link or QR code also sets **Algorithm** (SHA-1, SHA-256, or SHA-512), **Digits** (6, 7, or 8), and **Period** (how many seconds each code lasts). A setup key on its own carries no settings, so the fields keep their values, which start at the standard SHA-1, 6 digits, and 30 seconds. You can change any field before saving, and later with **Edit Account…**. Only standard `otpauth://totp/` setup codes are supported; HOTP and proprietary authenticator-app transfer QR codes are not.
 
 If a setup key is shorter than the recommended 128 bits, the dialog shows a warning under the key. The key still works, but the service's 2FA setup is weaker than recommended.
 

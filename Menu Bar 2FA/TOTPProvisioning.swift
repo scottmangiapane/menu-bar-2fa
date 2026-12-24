@@ -27,7 +27,8 @@ enum TOTPProvisioning {
         if let rawDigits = queryItems.first(where: {
             $0.name.caseInsensitiveCompare("digits") == .orderedSame
         })?.value {
-            guard let parsedDigits = Int(rawDigits), parsedDigits == 6 || parsedDigits == 8 else {
+            guard let parsedDigits = Int(rawDigits),
+                  TOTPConfiguration.supportedDigits.contains(parsedDigits) else {
                 return nil
             }
             digits = parsedDigits

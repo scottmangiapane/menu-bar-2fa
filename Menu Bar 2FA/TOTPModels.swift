@@ -28,6 +28,7 @@ struct TOTPConfiguration: Codable {
     var digits: Int
     var period: Int
 
+    static let supportedDigits = 6...8
     static let standard = TOTPConfiguration(algorithm: .sha1, digits: 6, period: 30)
 
     init(algorithm: TOTPAlgorithm = .sha1, digits: Int = 6, period: Int = 30) {
@@ -46,11 +47,11 @@ struct TOTPConfiguration: Codable {
         digits = try container.decodeIfPresent(Int.self, forKey: .digits) ?? 6
         period = try container.decodeIfPresent(Int.self, forKey: .period) ?? 30
 
-        guard digits == 6 || digits == 8 else {
+        guard Self.supportedDigits.contains(digits) else {
             throw DecodingError.dataCorruptedError(
                 forKey: .digits,
                 in: container,
-                debugDescription: "TOTP codes must contain 6 or 8 digits."
+                debugDescription: "TOTP codes must contain 6, 7, or 8 digits."
             )
         }
         guard period > 0 else {
