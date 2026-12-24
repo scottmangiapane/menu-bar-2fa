@@ -15,6 +15,7 @@
 		39EFBE02244AFE7C009EF31C /* SwiftOTP in Frameworks */ = {isa = PBXBuildFile; productRef = 39EFBE01244AFE7C009EF31C /* SwiftOTP */; };
 		A10000000000000000000001 /* TOTPModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000002 /* TOTPModels.swift */; };
 		A10000000000000000000003 /* TOTPProvisioning.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000004 /* TOTPProvisioning.swift */; };
+		A10000000000000000000005 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000006 /* AppIcon.icon */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -27,6 +28,7 @@
 		391E0419244A8521004A05C1 /* Menu_Bar_2FA.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Menu_Bar_2FA.entitlements; sourceTree = "<group>"; };
 		A10000000000000000000002 /* TOTPModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TOTPModels.swift; sourceTree = "<group>"; };
 		A10000000000000000000004 /* TOTPProvisioning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TOTPProvisioning.swift; sourceTree = "<group>"; };
+		A10000000000000000000006 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -64,6 +66,7 @@
 				391E040C244A851D004A05C1 /* AppDelegate.swift */,
 				A10000000000000000000002 /* TOTPModels.swift */,
 				A10000000000000000000004 /* TOTPProvisioning.swift */,
+				A10000000000000000000006 /* AppIcon.icon */,
 				391E0410244A8521004A05C1 /* Assets.xcassets */,
 				391E0415244A8521004A05C1 /* Main.storyboard */,
 				391E0418244A8521004A05C1 /* Info.plist */,
@@ -151,6 +154,7 @@
 				391E0417244A8521004A05C1 /* Main.storyboard in Resources */,
 				391E0414244A8521004A05C1 /* Preview Assets.xcassets in Resources */,
 				391E0411244A8521004A05C1 /* Assets.xcassets in Resources */,
+				A10000000000000000000005 /* AppIcon.icon in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
